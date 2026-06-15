@@ -14,6 +14,7 @@ class USphereComponent;
 class USpotLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTextRenderComponent;
 
 UCLASS(Blueprintable)
 class CARNIVAL_API AWeaponCubeActor : public AActor
@@ -69,6 +70,9 @@ protected:
     TObjectPtr<USphereComponent> PickupTrigger;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+    TObjectPtr<UTextRenderComponent> PickupPrompt;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
     TObjectPtr<USceneComponent> Muzzle;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -84,7 +88,7 @@ protected:
     TObjectPtr<USpotLightComponent> LaserSpotLight;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Laser Weapon")
-    bool bLaserEnabled = true;
+    bool bLaserEnabled = false;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Laser Weapon")
     bool bContinuousScan = true;
@@ -127,6 +131,19 @@ private:
         const FHitResult& SweepResult
     );
 
+    UFUNCTION()
+    void OnPickupTriggerEndOverlap(
+        UPrimitiveComponent* OverlappedComponent,
+        AActor* OtherActor,
+        UPrimitiveComponent* OtherComp,
+        int32 OtherBodyIndex
+    );
+
+    UPROPERTY(Transient)
+    TObjectPtr<ACharacter> PendingPickupCharacter;
+
+    void TryPickupFromInput();
+    void SetPickupPromptVisible(bool bVisible);
     void RefreshWeaponMesh();
     void RefreshBeamVisual(const FVector& EndPoint);
     bool PerformLaserTrace(FHitResult& HitResult, FVector& EndPoint);

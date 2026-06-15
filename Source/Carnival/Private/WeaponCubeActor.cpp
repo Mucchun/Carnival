@@ -7,9 +7,12 @@
 #include "Components/SphereComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "QRScanTargetActor.h"
 
@@ -37,6 +40,20 @@ AWeaponCubeActor::AWeaponCubeActor()
     PickupTrigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     PickupTrigger->SetCollisionResponseToAllChannels(ECR_Ignore);
     PickupTrigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+
+    PickupPrompt = CreateDefaultSubobject<UTextRenderComponent>(TEXT("PickupPrompt"));
+    PickupPrompt->SetupAttachment(SceneRoot);
+    PickupPrompt->SetRelativeLocation(FVector(0.0f, 0.0f, 120.0f));
+    PickupPrompt->SetRelativeRotation(FRotator(0.0f, 180.0f, 0.0f));
+    PickupPrompt->SetHorizontalAlignment(EHTA_Center);
+    PickupPrompt->SetVerticalAlignment(EVRTA_TextCenter);
+    PickupPrompt->SetText(FText::FromString(TEXT("Press E to pick up")));
+    PickupPrompt->SetTextRenderColor(FColor(20, 210, 255));
+    PickupPrompt->SetWorldSize(18.0f);
+    PickupPrompt->SetCastShadow(false);
+    PickupPrompt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PickupPrompt->SetVisibility(false);
+    PickupPrompt->SetHiddenInGame(true);
 
     Muzzle = CreateDefaultSubobject<USceneComponent>(TEXT("Muzzle"));
     Muzzle->SetupAttachment(WeaponMesh);
@@ -75,10 +92,12 @@ void AWeaponCubeActor::BeginPlay()
     if (PickupTrigger)
     {
         PickupTrigger->OnComponentBeginOverlap.AddDynamic(this, &AWeaponCubeActor::OnPickupTriggerBeginOverlap);
+        PickupTrigger->OnComponentEndOverlap.AddDynamic(this, &AWeaponCubeActor::OnPickupTriggerEndOverlap);
         PickupTrigger->SetGenerateOverlapEvents(bCanBePickedUp && !bIsPickedUp);
     }
 
-    SetLaserEnabled(bLaserEnabled);
+    SetLaserEnabled(bIsPickedUp && bLaserEnabled);
+    SetPickupPromptVisible(false);
 }
 
 void AWeaponCubeActor::OnConstruction(const FTransform& Transform)
@@ -99,6 +118,8 @@ void AWeaponCubeActor::OnConstruction(const FTransform& Transform)
 void AWeaponCubeActor::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+
+    TryPickupFromInput();
 
     if (!bLaserEnabled || !bContinuousScan)
     {
@@ -187,6 +208,8 @@ bool AWeaponCubeActor::AttachToCharacter(ACharacter* Character)
     }
 
     SetLaserEnabled(true);
+    SetPickupPromptVisible(false);
+    PendingPickupCharacter = nullptr;
     return true;
 }
 
@@ -231,8 +254,51 @@ void AWeaponCubeActor::OnPickupTriggerBeginOverlap(
 
     if (ACharacter* Character = Cast<ACharacter>(OtherActor))
     {
-        AttachToCharacter(Character);
+        PendingPickupCharacter = Character;
+        SetPickupPromptVisible(true);
     }
+}
+
+void AWeaponCubeActor::OnPickupTriggerEndOverlap(
+    UPrimitiveComponent* OverlappedComponent,
+    AActor* OtherActor,
+    UPrimitiveComponent* OtherComp,
+    int32 OtherBodyIndex
+)
+{
+    if (PendingPickupCharacter.Get() == OtherActor)
+    {
+        PendingPickupCharacter = nullptr;
+        SetPickupPromptVisible(false);
+    }
+}
+
+void AWeaponCubeActor::TryPickupFromInput()
+{
+    if (!PendingPickupCharacter || bIsPickedUp || !bCanBePickedUp)
+    {
+        return;
+    }
+
+    APlayerController* PlayerController = Cast<APlayerController>(PendingPickupCharacter->GetController());
+    if (!PlayerController || !PlayerController->WasInputKeyJustPressed(EKeys::E))
+    {
+        return;
+    }
+
+    AttachToCharacter(PendingPickupCharacter.Get());
+}
+
+void AWeaponCubeActor::SetPickupPromptVisible(bool bVisible)
+{
+    if (!PickupPrompt)
+    {
+        return;
+    }
+
+    const bool bShouldShow = bVisible && bCanBePickedUp && !bIsPickedUp;
+    PickupPrompt->SetVisibility(bShouldShow);
+    PickupPrompt->SetHiddenInGame(!bShouldShow);
 }
 
 void AWeaponCubeActor::RefreshWeaponMesh()

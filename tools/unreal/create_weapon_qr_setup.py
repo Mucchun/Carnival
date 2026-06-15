@@ -104,17 +104,25 @@ def get_spawn_basis(actors, level_path):
             source_actor.get_actor_location(),
             source_actor.get_actor_rotation(),
             source_actor.get_actor_forward_vector(),
+            source_actor.get_actor_right_vector(),
             source_actor,
         )
 
     player_start = find_player_start(actors)
     if player_start:
         forward = player_start.get_actor_forward_vector()
+        right = player_start.get_actor_right_vector()
         location = player_start.get_actor_location() + (forward * 300.0) + unreal.Vector(0.0, 120.0, 80.0)
-        return location, player_start.get_actor_rotation(), forward, None
+        return location, player_start.get_actor_rotation(), forward, right, None
 
     unreal.log_warning(f"No source pCube or PlayerStart found in {level_path}; using fallback spawn transform.")
-    return unreal.Vector(0.0, 0.0, 120.0), unreal.Rotator(0.0, 0.0, 0.0), unreal.Vector(1.0, 0.0, 0.0), None
+    return (
+        unreal.Vector(0.0, 0.0, 120.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
+        unreal.Vector(1.0, 0.0, 0.0),
+        unreal.Vector(0.0, 1.0, 0.0),
+        None,
+    )
 
 
 def place_actors_in_level(level_path):
@@ -122,12 +130,14 @@ def place_actors_in_level(level_path):
 
     actor_subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     actors = list(actor_subsystem.get_all_level_actors())
-    source_location, source_rotation, forward, source_actor = get_spawn_basis(actors, level_path)
+    source_location, source_rotation, forward, right, source_actor = get_spawn_basis(actors, level_path)
 
     destroy_existing_named_actors(actor_subsystem, actors, {"BP_PCube3Weapon", "BP_QRScanTarget"})
 
     if forward.is_nearly_zero():
         forward = unreal.Vector(1.0, 0.0, 0.0)
+    if right.is_nearly_zero():
+        right = unreal.Vector(0.0, 1.0, 0.0)
 
     weapon_class = unreal.EditorAssetLibrary.load_blueprint_class(WEAPON_BP_PATH)
     qr_class = unreal.EditorAssetLibrary.load_blueprint_class(QR_BP_PATH)
@@ -137,7 +147,7 @@ def place_actors_in_level(level_path):
     weapon_actor = actor_subsystem.spawn_actor_from_class(weapon_class, source_location, source_rotation)
     weapon_actor.set_actor_label("BP_PCube3Weapon")
 
-    qr_location = source_location + (forward * 700.0) + unreal.Vector(0.0, 0.0, 50.0)
+    qr_location = source_location + (forward * 120.0) + (right * 180.0) + unreal.Vector(0.0, 0.0, 50.0)
     qr_rotation = source_rotation
     qr_actor = actor_subsystem.spawn_actor_from_class(qr_class, qr_location, qr_rotation)
     qr_actor.set_actor_label("BP_QRScanTarget")
