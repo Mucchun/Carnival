@@ -1,0 +1,25 @@
+# Unreal Engine generated data
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+
+# IDE and OS files
+/.vs/
+.DS_Store
+Thumbs.db
+
+# Visual Studio files
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.sln
+*.suo
+
+# JetBrains Rider / IntelliJ
+/.idea/
+
+# Xcode
+*.xcodeproj
+xcuserdata/
